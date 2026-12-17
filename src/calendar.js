@@ -30,8 +30,13 @@ export async function eventsForDay(env, user, day) {
 
 async function fetchIcs(raw) {
   // Forgive stray spaces, quotes and webcal:// links when the link was pasted.
-  const url = String(raw).trim().replace(/^["']|["']$/g, '').replace(/^webcal:\/\//i, 'https://');
-  if (!/^https:\/\//i.test(url)) throw new Error('The saved link does not start with https://');
+  const pasted = String(raw).trim();
+  // Find the Google link even if extra text or a missing https:// came along with it.
+  const m = pasted.match(/(?:https?:\/\/|webcal:\/\/)?(calendar\.google\.com\/calendar\/ical\/\S+?\.ics)/i);
+  const url = m ? 'https://' + m[1] : pasted.replace(/^["']|["']$/g, '').replace(/^webcal:\/\//i, 'https://');
+  if (!/^https:\/\//i.test(url)) {
+    throw new Error('The saved value is not a Google Calendar link. It starts "' + pasted.slice(0, 12) + '" and is ' + pasted.length + ' characters long.');
+  }
   let res;
   try {
     res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Reflections calendar reader)' } });
