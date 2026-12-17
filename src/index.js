@@ -3,7 +3,7 @@ import { sortSpill, SORT_MODEL } from './sort.js';
 import { eventsForDay, calendarAllowed } from './calendar.js';
 
 // Shown on Settings. Bump on every deploy, and in public/app.js too.
-const VERSION = '2026-12-17.11';
+const VERSION = '2026-12-17.12';
 
 // Pages, styles and scripts are served from public/. This worker only answers /api/.
 export default {
@@ -42,14 +42,14 @@ async function api(request, env, ctx, url) {
     if (!calendarAllowed(env, user)) return json({ status: 'notyou', userId: user });
     const today = new Date().toISOString().slice(0, 10);
     const cal = await eventsForDay(env, user, today);
-    return json({ status: cal.status, userId: user });
+    return json({ status: cal.status, reason: cal.reason || '', userId: user });
   }
 
   if (path === '/api/day' && method === 'GET') {
     const day = url.searchParams.get('day') || '';
     if (!isDay(day)) return json({ error: 'bad', message: 'Bad day.' }, 400);
     const [data, calendar] = await Promise.all([loadDay(env, user, day), eventsForDay(env, user, day)]);
-    data.calendar = calendar;
+    data.calendar = { status: calendar.status, events: calendar.events };
     return json(data);
   }
 

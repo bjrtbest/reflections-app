@@ -24,15 +24,23 @@ export async function eventsForDay(env, user, day) {
     return result;
   } catch (e) {
     console.error('calendar failed', e);
-    return { status: 'error', events: [] };
+    return { status: 'error', reason: String((e && e.message) || e).slice(0, 160), events: [] };
   }
 }
 
-async function fetchIcs(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Calendar link answered ' + res.status);
+async function fetchIcs(raw) {
+  // Forgive stray spaces, quotes and webcal:// links when the link was pasted.
+  const url = String(raw).trim().replace(/^["']|["']$/g, '').replace(/^webcal:\/\//i, 'https://');
+  if (!/^https:\/\//i.test(url)) throw new Error('The saved link does not start with https://');
+  let res;
+  try {
+    res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Reflections calendar reader)' } });
+  } catch (e) {
+    throw new Error('Could not reach the link (' + String((e && e.message) || e).slice(0, 80) + ')');
+  }
+  if (!res.ok) throw new Error('Google answered ' + res.status + (res.status === 404 ? ' (link not found)' : res.status === 403 ? ' (not allowed)' : ''));
   const text = await res.text();
-  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Calendar link did not return a calendar');
+  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('The link returned a web page, not a calendar file');
   return text;
 }
 

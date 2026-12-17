@@ -2,7 +2,7 @@
   'use strict';
 
   // Must match VERSION in src/index.js.
-  var VERSION = '2026-12-17.11';
+  var VERSION = '2026-12-17.12';
 
   var KINDS = {
     plan: { label: 'Going to do', short: 'Plans', color: 'var(--plan)' },
@@ -575,7 +575,7 @@
       box.textContent = {
         ok: 'Calendar: connected',
         nolink: 'Calendar: not set up yet',
-        error: "Calendar: couldn't read it. Check the private link.",
+        error: "Calendar: couldn't read it. " + (r.reason || 'Check the private link.'),
         notyou: 'Calendar: link added. To switch it on, send Claude this code: ' + r.userId,
       }[r.status] || 'Calendar: not set up yet';
     } catch (e) {
