@@ -8,8 +8,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 CLERK_PUBLISHABLE_KEY = ""
 
-# The database is added here once it exists:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "reflections"
-# database_id = ""
+[[d1_databases]]
+binding = "DB"
+database_name = "reflections"
+database_id = "87e5a75e-804a-4cc1-a617-dd7b2fc14164"

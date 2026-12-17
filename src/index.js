@@ -1,7 +1,7 @@
 import { verifyToken } from '@clerk/backend';
 
 // Shown on Settings. Bump on every deploy.
-const VERSION = '2026-12-17.1';
+const VERSION = '2026-12-17.2';
 
 export default {
   async fetch(request, env) {
