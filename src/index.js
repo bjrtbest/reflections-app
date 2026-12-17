@@ -1,7 +1,7 @@
 import { verifyToken } from '@clerk/backend';
 
 // Shown on Settings. Bump on every deploy.
-const VERSION = '2026-12-17.3';
+const VERSION = '2026-12-17.4';
 
 export default {
   async fetch(request, env) {
@@ -65,7 +65,9 @@ function clerkHost(key) {
 function page(publishableKey) {
   const host = publishableKey ? clerkHost(publishableKey) : '';
   const clerkScript = host
-    ? `<script async crossorigin="anonymous" data-clerk-publishable-key="${publishableKey}" src="https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js" onload="start()"></script>`
+    ? `<script crossorigin="anonymous" src="https://${host}/npm/@clerk/ui@1/dist/ui.browser.js"></script>
+<script crossorigin="anonymous" data-clerk-publishable-key="${publishableKey}" src="https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+<script>start();</script>`
     : '';
 
   return `<!DOCTYPE html>
@@ -102,14 +104,20 @@ function page(publishableKey) {
 async function start() {
   const status = document.getElementById('status');
   try {
-    await window.Clerk.load();
+    // The sign-in screens come in a separate script, handed over here.
+    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
   } catch (e) {
     status.textContent = 'Sign-in could not load.';
     return;
   }
   if (!window.Clerk.user) {
     status.textContent = 'Please sign in.';
-    window.Clerk.mountSignIn(document.getElementById('signin'));
+    try {
+      window.Clerk.mountSignIn(document.getElementById('signin'));
+    } catch (e) {
+      // Fall back to Clerk's own sign-in page.
+      window.Clerk.redirectToSignIn({ redirectUrl: location.href });
+    }
     window.Clerk.addListener(function (r) { if (r.user) location.reload(); });
     return;
   }
