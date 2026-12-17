@@ -1,7 +1,7 @@
 import { verifyToken } from '@clerk/backend';
 
 // Shown on Settings. Bump on every deploy.
-const VERSION = '2026-12-17.5';
+const VERSION = '2026-12-17.6';
 
 export default {
   async fetch(request, env) {
@@ -12,8 +12,8 @@ export default {
     }
 
     if (url.pathname === '/api/me') {
-      const user = await signedInUser(request, env);
-      if (!user) return json({ error: 'Not signed in' }, 401);
+      const { user, reason } = await signedInUser(request, env);
+      if (!user) return json({ error: reason }, 401);
       return json({ userId: user, version: VERSION, checks: await setupChecks(env) });
     }
 
@@ -30,17 +30,17 @@ export default {
   },
 };
 
-// Returns the Clerk user id, or null if the request is not signed in.
+// Returns { user } with the Clerk user id, or { reason } saying why not.
 async function signedInUser(request, env) {
-  if (!env.CLERK_SECRET_KEY) return null;
+  if (!env.CLERK_SECRET_KEY) return { reason: 'The Clerk secret key is missing from Cloudflare.' };
   const header = request.headers.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return null;
+  if (!token) return { reason: 'No sign-in token was sent.' };
   try {
     const claims = await verifyToken(token, { secretKey: env.CLERK_SECRET_KEY });
-    return claims.sub || null;
-  } catch {
-    return null;
+    return claims.sub ? { user: claims.sub } : { reason: 'The sign-in token had no user.' };
+  } catch (e) {
+    return { reason: 'Sign-in check failed: ' + String((e && (e.reason || e.message)) || e).slice(0, 200) };
   }
 }
 
@@ -146,7 +146,9 @@ async function start() {
     status.textContent = 'You are signed in. Database: ' + (c.database ? 'working' : 'not working') +
       '. AI key: ' + (c.ai ? 'working' : 'not working') + '.';
   } else {
-    status.textContent = 'Signed in, but the server could not confirm it yet.';
+    let reason = 'Error ' + res.status;
+    try { reason = (await res.json()).error || reason; } catch (e) {}
+    status.textContent = 'Signed in, but the server could not confirm it. ' + reason;
   }
   const out = document.getElementById('signout');
   out.hidden = false;
