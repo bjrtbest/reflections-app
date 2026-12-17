@@ -2,7 +2,7 @@
   'use strict';
 
   // Must match VERSION in src/index.js.
-  var VERSION = '2026-12-17.8';
+  var VERSION = '2026-12-17.9';
 
   var KINDS = {
     plan: { label: 'Going to do', short: 'Plans', color: 'var(--plan)' },
@@ -404,6 +404,7 @@
     $('item-others-wrap').hidden = !others.length;
 
     setupDelete(item.spillId);
+    setupResort(item.spillId, true);
     openSheet('sheet-item');
   }
 
@@ -416,7 +417,25 @@
     $('item-said').textContent = spill.text;
     $('item-others-wrap').hidden = true;
     setupDelete(spill.id);
+    setupResort(spill.id, false);
     openSheet('sheet-item');
+  }
+
+  function setupResort(spillId, show) {
+    var btn = $('item-resort');
+    btn.hidden = !show;
+    btn.disabled = false;
+    btn.onclick = async function () {
+      btn.disabled = true;
+      try {
+        await api('/api/spill/' + spillId + '/retry', { method: 'POST' });
+        closeSheet();
+        loadDay();
+      } catch (e) {
+        showBanner('error', 'Could not sort again. Try again.');
+        btn.disabled = false;
+      }
+    };
   }
 
   function setupDelete(spillId) {

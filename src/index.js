@@ -2,7 +2,7 @@ import { verifyToken } from '@clerk/backend';
 import { sortSpill, SORT_MODEL } from './sort.js';
 
 // Shown on Settings. Bump on every deploy, and in public/app.js too.
-const VERSION = '2026-12-17.8';
+const VERSION = '2026-12-17.9';
 
 // Pages, styles and scripts are served from public/. This worker only answers /api/.
 export default {
