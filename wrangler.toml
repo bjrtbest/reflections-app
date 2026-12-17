@@ -1,0 +1,15 @@
+name = "reflections-app"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Public settings. Secrets (CLERK_SECRET_KEY, ANTHROPIC_API_KEY) are set as
+# Worker secrets in Cloudflare, never here.
+[vars]
+CLERK_PUBLISHABLE_KEY = ""
+
+# The database is added here once it exists:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "reflections"
+# database_id = ""

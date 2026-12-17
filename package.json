@@ -1,0 +1,24 @@
+{
+  "name": "reflections-app",
+  "version": "0.0.0",
+  "description": "Reflections app",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bjrtbest/reflections-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bjrtbest/reflections-app/issues"
+  },
+  "homepage": "https://github.com/bjrtbest/reflections-app#readme",
+  "dependencies": {
+    "@clerk/backend": "^3.39.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.175.0"
+  },
+  "private": true
+}
