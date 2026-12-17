@@ -2,7 +2,7 @@
   'use strict';
 
   // Must match VERSION in src/index.js.
-  var VERSION = '2026-12-17.7';
+  var VERSION = '2026-12-17.8';
 
   var KINDS = {
     plan: { label: 'Going to do', short: 'Plans', color: 'var(--plan)' },
@@ -265,11 +265,96 @@
     var box = $('spill-text');
     box.value = localStorage.getItem(DRAFT_KEY) || '';
     $('spill-save').disabled = false;
+    $('spill-interim').textContent = '';
     openSheet('sheet-spill');
-    box.focus();
+    if (Speech) {
+      $('mic-row').hidden = false;
+      startListening();
+    } else {
+      $('mic-row').hidden = true;
+      $('spill-hint').textContent = 'Tap the microphone on your keyboard and say anything. Plans, what you did, how you feel. It gets sorted for you.';
+      box.focus();
+    }
+  }
+
+  // ---------- In-app dictation (Chrome's built-in speech recognition) ----------
+
+  var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null;
+  var wantListening = false;
+  var quietCount = 0;
+
+  function setMic(on, status) {
+    $('mic-btn').classList.toggle('on', on);
+    $('mic-btn').setAttribute('aria-label', on ? 'Stop listening' : 'Start listening');
+    $('mic-status').textContent = status;
+  }
+
+  function appendText(t) {
+    var box = $('spill-text');
+    t = t.trim();
+    if (!t) return;
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    var before = box.value.replace(/\s+$/, '');
+    if (before && !/[.!?,]$/.test(before)) before += '.';
+    box.value = before ? before + ' ' + t : t;
+    localStorage.setItem(DRAFT_KEY, box.value);
+  }
+
+  // One phrase at a time, restarted after each pause, so nothing is repeated.
+  function startListening(restart) {
+    if (!Speech) return;
+    if (!restart) quietCount = 0;
+    wantListening = true;
+    if (rec) return;
+    rec = new Speech();
+    rec.lang = navigator.language || 'en-GB';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = function (e) {
+      var interim = '';
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        quietCount = 0;
+        if (e.results[i].isFinal) appendText(e.results[i][0].transcript);
+        else interim += e.results[i][0].transcript;
+      }
+      $('spill-interim').textContent = interim;
+    };
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        wantListening = false;
+        setMic(false, 'Microphone blocked. Allow it in your browser settings, or type instead.');
+      } else if (e.error === 'no-speech') {
+        quietCount++;
+        if (quietCount >= 3) { wantListening = false; }
+      } else if (e.error === 'network') {
+        wantListening = false;
+        setMic(false, 'No connection for listening. Tap to try again.');
+      }
+    };
+    rec.onend = function () {
+      rec = null;
+      $('spill-interim').textContent = '';
+      if (wantListening && state.openSheet === 'sheet-spill') startListening(true);
+      else setMic(false, 'Tap to talk');
+    };
+    try {
+      rec.start();
+      setMic(true, 'Listening. Tap to stop');
+    } catch (e) {
+      rec = null;
+      setMic(false, 'Tap to talk');
+    }
+  }
+
+  function stopListening() {
+    wantListening = false;
+    if (rec) { try { rec.stop(); } catch (e) {} }
+    setMic(false, 'Tap to talk');
   }
 
   async function saveSpill() {
+    stopListening();
     var text = $('spill-text').value.trim();
     if (!text) { closeSheet(); return; }
     $('spill-save').disabled = true;
@@ -373,6 +458,7 @@
     var id = state.openSheet;
     if (!id) return;
     state.openSheet = null;
+    if (id === 'sheet-spill') stopListening();
     var sheet = $(id);
     sheet.classList.add('closing');
     sheet.style.transform = '';
@@ -441,6 +527,8 @@
   $('spill-btn').onclick = openSpillSheet;
   $('spill-cancel').onclick = function () { closeSheet(); };
   $('spill-save').onclick = saveSpill;
+  $('mic-btn').onclick = function () { if (wantListening) stopListening(); else startListening(false); };
+  $('spill-text').addEventListener('focus', function () { if (wantListening) stopListening(); });
   $('spill-text').addEventListener('input', function () { localStorage.setItem(DRAFT_KEY, this.value); });
   $('scrim').onclick = function () { closeSheet(); };
   $('sign-out').onclick = function () {

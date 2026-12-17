@@ -84,7 +84,14 @@
     </div>
     <label for="spill-text" class="visually-hidden">Say anything</label>
     <textarea id="spill-text" rows="5" placeholder="Fed the cats, felt a bit flat this morning..."></textarea>
-    <p class="muted small">Tap the microphone on your keyboard and say anything. Plans, what you did, how you feel. It gets sorted for you.</p>
+    <p id="spill-interim" class="interim" aria-live="polite"></p>
+    <div id="mic-row" class="mic-row" hidden>
+      <button id="mic-btn" class="mic" aria-label="Start listening">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <span id="mic-status" class="small muted">Tap to talk</span>
+    </div>
+    <p id="spill-hint" class="muted small">Say anything. Plans, what you did, how you feel. It gets sorted for you.</p>
     <div class="two">
       <button id="spill-cancel" class="ghost">Cancel</button>
       <button id="spill-save" class="primary">Save</button>

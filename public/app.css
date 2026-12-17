@@ -114,6 +114,14 @@ p { margin: 0; }
 .sheet h2 { font-size: 24px; }
 .pill { height: 36px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 18px; font-size: 14px; display: flex; align-items: center; }
 textarea { width: 100%; min-height: 150px; border: 2px solid var(--accent); border-radius: 14px; padding: 14px; font: inherit; font-size: 17px; line-height: 1.4; resize: none; background: var(--surface); color: var(--text); outline: none; }
+.interim { min-height: 0; font-size: 16px; color: var(--muted); font-style: italic; }
+.interim:empty { display: none; }
+.mic-row { display: flex; align-items: center; gap: 14px; }
+.mic { width: 64px; height: 64px; border-radius: 32px; border: 0; background: var(--accent-soft); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; position: relative; transition: scale 90ms ease-out; }
+.mic:active { scale: 0.9; }
+.mic.on { background: #7C3AED; color: #FFFFFF; }
+.mic.on::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid #7C3AED; animation: listen 1.4s ease-out infinite; }
+@keyframes listen { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.35); opacity: 0; } }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ghost, .primary, .danger { height: 52px; border-radius: 14px; font-size: 16px; }
 .ghost { border: 1px solid var(--chip-line); background: var(--surface); }
@@ -130,6 +138,6 @@ textarea { width: 100%; min-height: 150px; border: 2px solid var(--accent); bord
 .dot { width: 8px; height: 8px; border-radius: 4px; flex-shrink: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .spill, .spill svg, .halo, .row.pending .bar, .row.appear, .sheet, .scrim { animation: none; }
+  .spill, .spill svg, .halo, .row.pending .bar, .row.appear, .sheet, .scrim, .mic.on::after { animation: none; }
   .halo { opacity: 0; }
 }
