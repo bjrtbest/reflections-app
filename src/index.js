@@ -1,8 +1,9 @@
 import { verifyToken } from '@clerk/backend';
 import { sortSpill, SORT_MODEL } from './sort.js';
+import { eventsForDay, calendarAllowed } from './calendar.js';
 
 // Shown on Settings. Bump on every deploy, and in public/app.js too.
-const VERSION = '2026-12-17.9';
+const VERSION = '2026-12-17.10';
 
 // Pages, styles and scripts are served from public/. This worker only answers /api/.
 export default {
@@ -36,10 +37,20 @@ async function api(request, env, ctx, url) {
     return json({ userId: user, version: VERSION, checks: await setupChecks(env) });
   }
 
+  if (path === '/api/calendar-status' && method === 'GET') {
+    if (!env.GCAL_ICS_URL) return json({ status: 'nolink', userId: user });
+    if (!calendarAllowed(env, user)) return json({ status: 'notyou', userId: user });
+    const today = new Date().toISOString().slice(0, 10);
+    const cal = await eventsForDay(env, user, today);
+    return json({ status: cal.status, userId: user });
+  }
+
   if (path === '/api/day' && method === 'GET') {
     const day = url.searchParams.get('day') || '';
     if (!isDay(day)) return json({ error: 'bad', message: 'Bad day.' }, 400);
-    return json(await loadDay(env, user, day));
+    const [data, calendar] = await Promise.all([loadDay(env, user, day), eventsForDay(env, user, day)]);
+    data.calendar = calendar;
+    return json(data);
   }
 
   if (path === '/api/spill' && method === 'POST') {
@@ -101,7 +112,8 @@ export async function runSort(env, id) {
   const spill = await env.DB.prepare('SELECT * FROM spills WHERE id = ?').bind(id).first();
   if (!spill) return;
   try {
-    const items = await sortSpill(env, spill.text, spill.said_at);
+    const cal = await eventsForDay(env, spill.user_id, spill.day);
+    const items = await sortSpill(env, spill.text, spill.said_at, cal.events);
     const said = toMinutes(spill.said_at);
     const statements = [env.DB.prepare('DELETE FROM items WHERE spill_id = ?').bind(id)];
     items.forEach((it, position) => {

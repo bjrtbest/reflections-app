@@ -2,7 +2,7 @@
   'use strict';
 
   // Must match VERSION in src/index.js.
-  var VERSION = '2026-12-17.9';
+  var VERSION = '2026-12-17.10';
 
   var KINDS = {
     plan: { label: 'Going to do', short: 'Plans', color: 'var(--plan)' },
@@ -10,6 +10,7 @@
     feeling: { label: 'Thoughts and feelings', short: 'Feelings', color: 'var(--feeling)' },
     context: { label: 'Context', short: 'Context', color: 'var(--context)' },
   };
+  var CAL_ICON = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   var PART_NAMES = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
   var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -27,6 +28,12 @@
   };
 
   function $(id) { return document.getElementById(id); }
+
+  function calIcon() {
+    var t = document.createElement('template');
+    t.innerHTML = CAL_ICON;
+    return t.content.firstChild;
+  }
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -210,10 +217,28 @@
     data.items.forEach(function (it) {
       if (state.filter === 'all' || state.filter === it.kind) rows.push({ item: it, sort: it.sort || 0 });
     });
+    if (state.filter === 'all' || state.filter === 'context') {
+      ((data.calendar && data.calendar.events) || []).forEach(function (ev) {
+        rows.push({ event: ev, sort: ev.allDay ? -1 : ev.sort });
+      });
+    }
     // Spills still being sorted sit at the time they were said.
     rows = rows.map(function (r, i) { r.i = i; return r; }).sort(function (a, b) { return a.sort - b.sort || a.i - b.i; });
 
     rows.forEach(function (r) {
+      if (r.event) {
+        var ev = r.event;
+        list.appendChild(el('div', { class: 'row cal' }, [
+          el('span', { class: 'when', text: ev.allDay ? 'All day' : ev.time }),
+          el('span', { class: 'bar', 'aria-hidden': 'true' }),
+          el('span', { class: 'what' }, [
+            el('span', { class: 'text', text: ev.title }),
+            ev.location ? el('span', { class: 'loc', text: ev.location }) : null,
+            el('span', { class: 'kind' }, [calIcon(), document.createTextNode('From your calendar')]),
+          ]),
+        ]));
+        return;
+      }
       if (r.pending) {
         var s = r.pending;
         var failed = s.status === 'failed';
@@ -539,6 +564,23 @@
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t.dataset.view === name); });
     $('spill-wrap').hidden = name !== 'day';
     if (name === 'day' && state.day !== todayKey()) { state.day = todayKey(); loadDay(); }
+    if (name === 'settings') loadCalendarStatus();
+  }
+
+  async function loadCalendarStatus() {
+    var box = $('cal-status');
+    box.textContent = 'Calendar: checking...';
+    try {
+      var r = await api('/api/calendar-status');
+      box.textContent = {
+        ok: 'Calendar: connected',
+        nolink: 'Calendar: not set up yet',
+        error: "Calendar: couldn't read it. Check the private link.",
+        notyou: 'Calendar: link added. To switch it on, send Claude this code: ' + r.userId,
+      }[r.status] || 'Calendar: not set up yet';
+    } catch (e) {
+      box.textContent = "Calendar: couldn't check";
+    }
   }
 
   $('prev-day').onclick = function () { state.day = shiftDay(state.day, -1); state.data = null; renderList(); loadDay(); };

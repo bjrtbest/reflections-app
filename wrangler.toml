@@ -9,10 +9,14 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
-# Public settings. Secrets (CLERK_SECRET_KEY, ANTHROPIC_API_KEY) are set as
+# Public settings. Secrets (CLERK_SECRET_KEY, ANTHROPIC_API_KEY, GCAL_ICS_URL) are set as
 # Worker secrets in Cloudflare, never here.
 [vars]
 CLERK_PUBLISHABLE_KEY = "pk_test_dmFsdWVkLWdyYWNrbGUtNjU1Ny5jbGVyay5hY2NvdW50cy5kZXYk"
+# Calendar times are shown in this time zone.
+TIMEZONE = "Europe/London"
+# Only this signed-in user sees the Google Calendar (the owner's Clerk user id).
+CALENDAR_USER = ""
 
 [[d1_databases]]
 binding = "DB"

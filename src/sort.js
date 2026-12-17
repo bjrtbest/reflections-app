@@ -62,10 +62,12 @@ Example. They said: "I woke up really thirsty, I had loads of bad food yesterday
 Good entries: Woke up thirsty (feeling, morning). Made breakfast for me and the cat (done, morning). Really tired and achy (feeling, morning). Walked the dog (done, afternoon). Lots of work meetings (context). Really good day at work, flew by (feeling). Made beef chow mein, first time using MSG (done, evening). Quiet day but a good one (feeling).
 Left out: the bad food yesterday, walks this week, football on Tuesday, feeling better now (already covered).
 
+Calendar: you may also get their calendar for the day. It is shown to them separately, so never make an entry just to repeat an event. Use it to understand and name what they said (if they say "the meeting was boring" and the calendar has "All hands meeting", write "All hands meeting was boring") and to place things in time.
+
 Fewer, better entries beat many. A short ramble might give two or three entries. If nothing is worth keeping, return no items. Keep entries in the order they happened where you can tell.`;
 
 // Sorts one spill. Returns an array of items, or throws.
-export async function sortSpill(env, text, saidAtLocal) {
+export async function sortSpill(env, text, saidAtLocal, events = []) {
   if (env.FAKE_AI === '1') return fakeSort(text);
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const response = await client.messages.parse({
@@ -76,13 +78,20 @@ export async function sortSpill(env, text, saidAtLocal) {
     messages: [
       {
         role: 'user',
-        content: `They said this at ${saidAtLocal}, about today:\n\n<spoken>\n${text}\n</spoken>`,
+        content: calendarNote(events) + `They said this at ${saidAtLocal}, about today:\n\n<spoken>\n${text}\n</spoken>`,
       },
     ],
   });
   if (response.stop_reason === 'refusal') throw new Error('The AI declined to sort this.');
   if (!response.parsed_output) throw new Error('The AI reply could not be read.');
   return cleanItems(response.parsed_output.items);
+}
+
+// The day's calendar events, given as background only.
+export function calendarNote(events) {
+  if (!events || !events.length) return '';
+  const lines = events.map((e) => '- ' + (e.allDay ? 'All day' : e.time) + ': ' + e.title + (e.location ? ' (' + e.location + ')' : ''));
+  return `Their calendar for this day (background only):\n<calendar>\n${lines.join('\n')}\n</calendar>\n\n`;
 }
 
 export function cleanItems(items) {
