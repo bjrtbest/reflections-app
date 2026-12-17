@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
+<title>Reflections</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<div id="loading" class="screen center"><p class="muted">Loading</p></div>
+
+<div id="signin-screen" class="screen center" hidden>
+  <h1 class="brand">Reflections</h1>
+  <div id="signin"></div>
+  <p id="signin-msg" class="muted"></p>
+</div>
+
+<div id="app" hidden>
+  <div id="banner" hidden></div>
+
+  <main id="view-day" class="view">
+    <header class="day-head">
+      <div>
+        <span id="day-date" class="muted small"></span>
+        <h1 id="day-name"></h1>
+      </div>
+      <div class="day-nav">
+        <button id="prev-day" class="round" aria-label="Previous day"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button id="next-day" class="round" aria-label="Next day"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+    </header>
+    <div id="chips" class="chips" role="group" aria-label="Show"></div>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" hidden>
+      <p>Nothing here yet.</p>
+      <p class="muted">Tap Spill and say whatever's on your mind.</p>
+    </div>
+  </main>
+
+  <main id="view-look" class="view" hidden>
+    <header class="day-head"><div><h1>Look back</h1></div></header>
+    <div class="empty"><p>Coming soon.</p><p class="muted">Your weeks, months and years will show up here.</p></div>
+  </main>
+
+  <main id="view-settings" class="view" hidden>
+    <header class="day-head"><div><h1>Settings</h1></div></header>
+    <div class="settings">
+      <button id="sign-out" class="wide">Sign out</button>
+      <p id="version" class="muted small"></p>
+    </div>
+  </main>
+
+  <div id="spill-wrap" class="spill-wrap">
+    <div class="spill-holder">
+      <span class="halo" aria-hidden="true"></span>
+      <button id="spill-btn" class="spill">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        Spill
+      </button>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <button data-view="day" class="tab on"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Today</button>
+    <button data-view="look" class="tab"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Look back</button>
+    <button data-view="settings" class="tab"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
+  </nav>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+
+<section id="sheet-spill" class="sheet" aria-label="Spill" hidden>
+  <div class="grab"><span></span></div>
+  <div class="sheet-body">
+    <div class="sheet-title">
+      <h2>What's going on?</h2>
+      <span id="spill-day" class="pill"></span>
+    </div>
+    <label for="spill-text" class="visually-hidden">Say anything</label>
+    <textarea id="spill-text" rows="5" placeholder="Fed the cats, felt a bit flat this morning..."></textarea>
+    <p class="muted small">Tap the microphone on your keyboard and say anything. Plans, what you did, how you feel. It gets sorted for you.</p>
+    <div class="two">
+      <button id="spill-cancel" class="ghost">Cancel</button>
+      <button id="spill-save" class="primary">Save</button>
+    </div>
+  </div>
+</section>
+
+<section id="sheet-item" class="sheet" aria-label="Item" hidden>
+  <div class="grab"><span></span></div>
+  <div class="sheet-body">
+    <div>
+      <span id="item-kind" class="kind-label"></span>
+      <h2 id="item-text"></h2>
+    </div>
+    <div id="item-themes-wrap">
+      <h3>Themes</h3>
+      <div id="item-themes" class="themes"></div>
+    </div>
+    <div>
+      <h3 id="item-said-at"></h3>
+      <p id="item-said" class="said"></p>
+    </div>
+    <div id="item-others-wrap">
+      <h3>Also sorted from this</h3>
+      <div id="item-others" class="others"></div>
+    </div>
+    <button id="item-delete" class="danger">Delete this spill</button>
+  </div>
+</section>
+
+<script src="/app.js"></script>
+</body>
+</html>

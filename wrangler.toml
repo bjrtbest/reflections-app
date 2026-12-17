@@ -3,6 +3,12 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The app's pages live in public/. Only /api/ goes to the worker code.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
 # Public settings. Secrets (CLERK_SECRET_KEY, ANTHROPIC_API_KEY) are set as
 # Worker secrets in Cloudflare, never here.
 [vars]

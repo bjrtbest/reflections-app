@@ -1,37 +1,161 @@
 import { verifyToken } from '@clerk/backend';
+import { sortSpill, SORT_MODEL } from './sort.js';
 
-// Shown on Settings. Bump on every deploy.
-const VERSION = '2026-12-17.6';
+// Shown on Settings. Bump on every deploy, and in public/app.js too.
+const VERSION = '2026-12-17.7';
 
+// Pages, styles and scripts are served from public/. This worker only answers /api/.
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-
-    if (url.pathname === '/api/version') {
-      return json({ version: VERSION });
+    try {
+      return await api(request, env, ctx, url);
+    } catch (e) {
+      if (isMissingTable(e)) {
+        return json({ error: 'setup', message: 'The database tables have not been created yet.' }, 503);
+      }
+      console.error(e);
+      return json({ error: 'server', message: 'Something went wrong on the server.' }, 500);
     }
-
-    if (url.pathname === '/api/me') {
-      const { user, reason } = await signedInUser(request, env);
-      if (!user) return json({ error: reason }, 401);
-      return json({ userId: user, version: VERSION, checks: await setupChecks(env) });
-    }
-
-    if (url.pathname === '/' || url.pathname === '/index.html') {
-      return new Response(page(env.CLERK_PUBLISHABLE_KEY || ''), {
-        headers: {
-          'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'no-store',
-        },
-      });
-    }
-
-    return new Response('Not found', { status: 404 });
   },
 };
 
+async function api(request, env, ctx, url) {
+  const path = url.pathname;
+  const method = request.method;
+
+  if (path === '/api/version') return json({ version: VERSION });
+  if (path === '/api/config') {
+    return json({ publishableKey: env.CLERK_PUBLISHABLE_KEY || '', devAuth: devAuth(env, url) });
+  }
+
+  const { user, reason } = await signedInUser(request, env, url);
+  if (!user) return json({ error: 'auth', message: reason }, 401);
+
+  if (path === '/api/me' && method === 'GET') {
+    return json({ userId: user, version: VERSION, checks: await setupChecks(env) });
+  }
+
+  if (path === '/api/day' && method === 'GET') {
+    const day = url.searchParams.get('day') || '';
+    if (!isDay(day)) return json({ error: 'bad', message: 'Bad day.' }, 400);
+    return json(await loadDay(env, user, day));
+  }
+
+  if (path === '/api/spill' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const text = String(body.text || '').trim().slice(0, 20000);
+    const day = String(body.day || '');
+    const saidAt = String(body.saidAt || '');
+    if (!text) return json({ error: 'bad', message: 'Nothing to save.' }, 400);
+    if (!isDay(day) || !/^\d\d:\d\d$/.test(saidAt)) return json({ error: 'bad', message: 'Bad day or time.' }, 400);
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      'INSERT INTO spills (id, user_id, day, said_at, text, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).bind(id, user, day, saidAt, text, 'sorting', new Date().toISOString()).run();
+    ctx.waitUntil(runSort(env, id));
+    return json({ id });
+  }
+
+  const m = path.match(/^\/api\/spill\/([0-9a-f-]{36})(\/retry)?$/);
+  if (m) {
+    const id = m[1];
+    const spill = await env.DB.prepare('SELECT id FROM spills WHERE id = ? AND user_id = ?').bind(id, user).first();
+    if (!spill) return json({ error: 'missing', message: 'Not found.' }, 404);
+    if (m[2] && method === 'POST') {
+      await env.DB.prepare("UPDATE spills SET status = 'sorting', error = NULL WHERE id = ?").bind(id).run();
+      ctx.waitUntil(runSort(env, id));
+      return json({ ok: true });
+    }
+    if (!m[2] && method === 'DELETE') {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM items WHERE spill_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM spills WHERE id = ?').bind(id),
+      ]);
+      return json({ ok: true });
+    }
+  }
+
+  return json({ error: 'missing', message: 'Not found.' }, 404);
+}
+
+async function loadDay(env, user, day) {
+  const spills = await env.DB.prepare(
+    'SELECT id, said_at, text, status, error FROM spills WHERE user_id = ? AND day = ? ORDER BY created_at'
+  ).bind(user, day).all();
+  const items = await env.DB.prepare(
+    'SELECT id, spill_id, kind, text, time, part, themes, sort FROM items WHERE user_id = ? AND day = ? ORDER BY sort, position'
+  ).bind(user, day).all();
+  return {
+    day,
+    spills: spills.results.map((s) => ({ id: s.id, saidAt: s.said_at, text: s.text, status: s.status, error: s.error })),
+    items: items.results.map((i) => ({
+      id: i.id, spillId: i.spill_id, kind: i.kind, text: i.text, time: i.time, part: i.part, sort: i.sort,
+      themes: safeJson(i.themes, []),
+    })),
+  };
+}
+
+// Sorts a saved spill into items. Runs after the reply has been sent.
+export async function runSort(env, id) {
+  const spill = await env.DB.prepare('SELECT * FROM spills WHERE id = ?').bind(id).first();
+  if (!spill) return;
+  try {
+    const items = await sortSpill(env, spill.text, spill.said_at);
+    const said = toMinutes(spill.said_at);
+    const statements = [env.DB.prepare('DELETE FROM items WHERE spill_id = ?').bind(id)];
+    items.forEach((it, position) => {
+      statements.push(
+        env.DB.prepare(
+          'INSERT INTO items (id, spill_id, user_id, day, kind, text, time, part, themes, sort, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(crypto.randomUUID(), id, spill.user_id, spill.day, it.kind, it.text, it.time, it.part,
+          JSON.stringify(it.themes), sortKey(it, said), position)
+      );
+    });
+    statements.push(env.DB.prepare("UPDATE spills SET status = 'sorted', error = NULL, model = ? WHERE id = ?").bind(SORT_MODEL, id));
+    await env.DB.batch(statements);
+  } catch (e) {
+    console.error('sort failed', e);
+    await env.DB.prepare("UPDATE spills SET status = 'failed', error = ? WHERE id = ?")
+      .bind(String((e && e.message) || e).slice(0, 300), id).run();
+  }
+}
+
+// Where an item sits in the day, in minutes after midnight.
+export function sortKey(item, saidMinutes) {
+  if (item.time) return toMinutes(item.time);
+  if (item.part === 'morning') return 9 * 60;
+  if (item.part === 'afternoon') return 14 * 60;
+  if (item.part === 'evening') return 19 * 60;
+  if (item.kind === 'plan') return 25 * 60;
+  return saidMinutes;
+}
+
+function toMinutes(hhmm) {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function isDay(s) {
+  return /^\d{4}-\d\d-\d\d$/.test(s);
+}
+
+function safeJson(s, fallback) {
+  try { return JSON.parse(s); } catch { return fallback; }
+}
+
+function isMissingTable(e) {
+  return /no such table/i.test(String((e && e.message) || e));
+}
+
+// Local testing only: a fixed user, never on the live address.
+function devAuth(env, url) {
+  return !!env.DEV_USER && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+}
+
 // Returns { user } with the Clerk user id, or { reason } saying why not.
-async function signedInUser(request, env) {
+async function signedInUser(request, env, url) {
+  if (devAuth(env, url)) return { user: env.DEV_USER };
   if (!env.CLERK_SECRET_KEY) return { reason: 'The Clerk secret key is missing from Cloudflare.' };
   const header = request.headers.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -66,96 +190,4 @@ function json(data, status = 200) {
     status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
-}
-
-// The Clerk script is served from the app's own Clerk address, which is
-// encoded inside the publishable key.
-function clerkHost(key) {
-  try {
-    const encoded = key.split('_').slice(2).join('_');
-    return atob(encoded).replace(/\$$/, '');
-  } catch {
-    return '';
-  }
-}
-
-function page(publishableKey) {
-  const host = publishableKey ? clerkHost(publishableKey) : '';
-  const clerkScript = host
-    ? `<script crossorigin="anonymous" src="https://${host}/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-<script crossorigin="anonymous" data-clerk-publishable-key="${publishableKey}" src="https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
-<script>start();</script>`
-    : '';
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#16161a" media="(prefers-color-scheme: dark)">
-<title>Reflections</title>
-<style>
-  :root { color-scheme: light dark; --bg: #f6f4ef; --fg: #1d1d1f; --muted: #6b6b70; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #16161a; --fg: #f2f2f4; --muted: #9a9aa2; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
-    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 24px; gap: 16px; text-align: center; }
-  h1 { font-size: 28px; margin: 0; }
-  p { margin: 0; }
-  .muted { color: var(--muted); font-size: 14px; }
-  button { font: inherit; padding: 10px 18px; border-radius: 12px; border: 1px solid var(--muted);
-    background: transparent; color: var(--fg); }
-</style>
-</head>
-<body>
-  <h1>Reflections</h1>
-  <p id="status">Loading</p>
-  <div id="signin"></div>
-  <button id="signout" hidden>Sign out</button>
-  <p class="muted">Version ${VERSION}</p>
-  ${host ? '' : '<script>document.getElementById("status").textContent = "Sign-in is not set up yet.";</script>'}
-<script>
-async function start() {
-  const status = document.getElementById('status');
-  try {
-    // The sign-in screens come in a separate script, handed over here.
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-  } catch (e) {
-    status.textContent = 'Sign-in could not load.';
-    return;
-  }
-  if (!window.Clerk.user) {
-    status.textContent = 'Please sign in.';
-    try {
-      window.Clerk.mountSignIn(document.getElementById('signin'));
-    } catch (e) {
-      // Fall back to Clerk's own sign-in page.
-      window.Clerk.redirectToSignIn({ redirectUrl: location.href });
-    }
-    window.Clerk.addListener(function (r) { if (r.user) location.reload(); });
-    return;
-  }
-  const token = await window.Clerk.session.getToken();
-  const res = await fetch('/api/me', { headers: { authorization: 'Bearer ' + token } });
-  if (res.ok) {
-    const data = await res.json();
-    const c = data.checks || {};
-    status.textContent = 'You are signed in. Database: ' + (c.database ? 'working' : 'not working') +
-      '. AI key: ' + (c.ai ? 'working' : 'not working') + '.';
-  } else {
-    let reason = 'Error ' + res.status;
-    try { reason = (await res.json()).error || reason; } catch (e) {}
-    status.textContent = 'Signed in, but the server could not confirm it. ' + reason;
-  }
-  const out = document.getElementById('signout');
-  out.hidden = false;
-  out.onclick = function () { window.Clerk.signOut().then(function () { location.reload(); }); };
-}
-</script>
-${clerkScript}
-</body>
-</html>`;
 }
