@@ -16,7 +16,7 @@ CLERK_PUBLISHABLE_KEY = "pk_test_dmFsdWVkLWdyYWNrbGUtNjU1Ny5jbGVyay5hY2NvdW50cy5
 # Calendar times are shown in this time zone.
 TIMEZONE = "Europe/London"
 # Only this signed-in user sees the Google Calendar (the owner's Clerk user id).
-CALENDAR_USER = ""
+CALENDAR_USER = "user_3NbdzfLHbDfIT2T5iQychZ7DQAY"
 
 [[d1_databases]]
 binding = "DB"

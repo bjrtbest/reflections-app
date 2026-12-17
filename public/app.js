@@ -2,7 +2,7 @@
   'use strict';
 
   // Must match VERSION in src/index.js.
-  var VERSION = '2026-12-17.10';
+  var VERSION = '2026-12-17.11';
 
   var KINDS = {
     plan: { label: 'Going to do', short: 'Plans', color: 'var(--plan)' },
