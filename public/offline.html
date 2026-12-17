@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflections</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; font-family: system-ui, sans-serif; background: #F5F6F8; color: #17171C; }
+  @media (prefers-color-scheme: dark) { body { background: #121216; color: #EDEDF2; } p { color: #A0A0AE; } }
+  img { width: 72px; height: 72px; }
+  h1 { font-size: 22px; margin: 0; }
+  p { margin: 0; color: #5C5C6A; max-width: 280px; }
+  button { margin-top: 8px; height: 48px; padding: 0 28px; border: 0; border-radius: 14px; background: #7C3AED; color: #fff; font-size: 16px; }
+</style>
+</head>
+<body>
+  <img src="/icons/icon-192.png" alt="">
+  <h1>You're offline</h1>
+  <p>Reflections needs a connection to load. Try again when you have signal.</p>
+  <button onclick="location.reload()">Try again</button>
+</body>
+</html>

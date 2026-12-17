@@ -3,7 +3,7 @@ import { sortSpill, SORT_MODEL } from './sort.js';
 import { eventsForDay, calendarAllowed } from './calendar.js';
 
 // Shown on Settings. Bump on every deploy, and in public/app.js too.
-const VERSION = '2026-12-17.13';
+const VERSION = '2026-12-17.14';
 
 // Pages, styles and scripts are served from public/. This worker only answers /api/.
 export default {

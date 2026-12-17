@@ -2,7 +2,7 @@
   'use strict';
 
   // Must match VERSION in src/index.js.
-  var VERSION = '2026-12-17.13';
+  var VERSION = '2026-12-17.14';
 
   var KINDS = {
     plan: { label: 'Going to do', short: 'Plans', color: 'var(--plan)' },
@@ -564,7 +564,52 @@
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t.dataset.view === name); });
     $('spill-wrap').hidden = name !== 'day';
     if (name === 'day' && state.day !== todayKey()) { state.day = todayKey(); loadDay(); }
-    if (name === 'settings') loadCalendarStatus();
+    if (name === 'settings') { loadCalendarStatus(); showInstall(); }
+  }
+
+  // ---------- Install as an app ----------
+
+  var installPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    showInstall();
+  });
+  window.addEventListener('appinstalled', function () {
+    installPrompt = null;
+    showInstall();
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  }
+
+  function isInstalled() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function showInstall() {
+    var btn = $('install-btn');
+    var note = $('install-note');
+    if (!btn || !note) return;
+    if (isInstalled()) {
+      btn.hidden = true;
+      note.textContent = 'Installed. Open it from your home screen.';
+      return;
+    }
+    if (installPrompt) {
+      btn.hidden = false;
+      note.textContent = 'One tap and it opens like any other app.';
+      btn.onclick = async function () {
+        var p = installPrompt;
+        installPrompt = null;
+        p.prompt();
+        try { await p.userChoice; } catch (e) {}
+        showInstall();
+      };
+      return;
+    }
+    btn.hidden = true;
+    note.textContent = "In Chrome, tap the menu (\u22EE), then \"Add to home screen\" or \"Install app\".";
   }
 
   async function loadCalendarStatus() {

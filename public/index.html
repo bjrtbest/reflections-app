@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
 <title>Reflections</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
@@ -51,6 +54,14 @@
   <main id="view-settings" class="view" hidden>
     <header class="day-head"><div><h1>Settings</h1></div></header>
     <div class="settings">
+      <div id="install-box" class="install-box">
+        <img src="/icons/icon-192.png" alt="" width="48" height="48">
+        <div>
+          <strong>Reflections on your home screen</strong>
+          <p id="install-note" class="muted small"></p>
+        </div>
+      </div>
+      <button id="install-btn" class="primary" hidden>Install app</button>
       <p id="cal-status" class="cal-status muted"></p>
       <button id="sign-out" class="wide">Sign out</button>
       <p id="version" class="muted small"></p>

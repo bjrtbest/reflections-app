@@ -146,3 +146,8 @@ textarea { width: 100%; min-height: 150px; border: 2px solid var(--accent); bord
   .spill, .spill svg, .halo, .row.pending .bar, .row.appear, .sheet, .scrim, .mic.on::after { animation: none; }
   .halo { opacity: 0; }
 }
+
+.install-box { display: flex; gap: 14px; align-items: center; }
+.install-box img { border-radius: 50%; flex-shrink: 0; }
+.install-box strong { font-weight: 600; }
+.install-box p { margin: 2px 0 0; }
