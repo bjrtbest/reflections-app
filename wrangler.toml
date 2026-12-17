@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 # Public settings. Secrets (CLERK_SECRET_KEY, ANTHROPIC_API_KEY) are set as
 # Worker secrets in Cloudflare, never here.
 [vars]
-CLERK_PUBLISHABLE_KEY = ""
+CLERK_PUBLISHABLE_KEY = "pk_test_dmFsdWVkLWdyYWNrbGUtNjU1Ny5jbGVyay5hY2NvdW50cy5kZXYk"
 
 [[d1_databases]]
 binding = "DB"
