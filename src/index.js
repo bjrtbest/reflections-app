@@ -1,7 +1,7 @@
 import { verifyToken } from '@clerk/backend';
 
 // Shown on Settings. Bump on every deploy.
-const VERSION = '2026-12-17.4';
+const VERSION = '2026-12-17.5';
 
 export default {
   async fetch(request, env) {
@@ -14,7 +14,7 @@ export default {
     if (url.pathname === '/api/me') {
       const user = await signedInUser(request, env);
       if (!user) return json({ error: 'Not signed in' }, 401);
-      return json({ userId: user, version: VERSION, database: !!env.DB });
+      return json({ userId: user, version: VERSION, checks: await setupChecks(env) });
     }
 
     if (url.pathname === '/' || url.pathname === '/index.html') {
@@ -42,6 +42,23 @@ async function signedInUser(request, env) {
   } catch {
     return null;
   }
+}
+
+// Confirms each setup piece works, without spending anything.
+async function setupChecks(env) {
+  const checks = { database: false, ai: false };
+  try {
+    if (env.DB) checks.database = !!(await env.DB.prepare('SELECT 1 AS ok').first());
+  } catch {}
+  try {
+    if (env.ANTHROPIC_API_KEY) {
+      const res = await fetch('https://api.anthropic.com/v1/models?limit=1', {
+        headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      });
+      checks.ai = res.ok;
+    }
+  } catch {}
+  return checks;
 }
 
 function json(data, status = 200) {
@@ -124,7 +141,10 @@ async function start() {
   const token = await window.Clerk.session.getToken();
   const res = await fetch('/api/me', { headers: { authorization: 'Bearer ' + token } });
   if (res.ok) {
-    status.textContent = 'You are signed in. The app is ready to build.';
+    const data = await res.json();
+    const c = data.checks || {};
+    status.textContent = 'You are signed in. Database: ' + (c.database ? 'working' : 'not working') +
+      '. AI key: ' + (c.ai ? 'working' : 'not working') + '.';
   } else {
     status.textContent = 'Signed in, but the server could not confirm it yet.';
   }
